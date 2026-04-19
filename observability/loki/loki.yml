@@ -5,6 +5,7 @@ server:
 
 common:
   path_prefix: /loki
+  instance_addr: 127.0.0.1
   storage:
     filesystem:
       chunks_directory: /loki/chunks
@@ -28,8 +29,5 @@ limits_config:
   allow_structured_metadata: true
   volume_enabled: true
 
-pattern_ingester:
-  enabled: true
-
-ruler:
-  alertmanager_url: http://localhost:9093
+analytics:
+  reporting_enabled: false
