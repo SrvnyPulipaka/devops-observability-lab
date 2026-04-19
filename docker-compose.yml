@@ -1,0 +1,126 @@
+services:
+  store-api:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+      args:
+        APP_MODULE: services.store_api.app.main:app
+    container_name: store-api
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      INVENTORY_URL: http://inventory-api:8000
+      LOG_PATH: /logs/store-api.log
+    ports:
+      - "8000:8000"
+    volumes:
+      - store_logs:/logs
+    depends_on:
+      - inventory-api
+      - otel-collector
+
+  inventory-api:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+      args:
+        APP_MODULE: services.inventory_api.app.main:app
+    container_name: inventory-api
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      LOG_PATH: /logs/inventory-api.log
+    ports:
+      - "8001:8000"
+    volumes:
+      - inventory_logs:/logs
+    depends_on:
+      - otel-collector
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.113.0
+    container_name: otel-collector
+    command: ["--config=/etc/otelcol-contrib/config.yaml"]
+    volumes:
+      - ./observability/otel-collector-config.yaml:/etc/otelcol-contrib/config.yaml:ro
+    ports:
+      - "4317:4317"
+      - "4318:4318"
+    depends_on:
+      - tempo
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--web.enable-lifecycle"
+    volumes:
+      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "9090:9090"
+
+  tempo:
+    image: grafana/tempo:2.7.2
+    container_name: tempo
+    command: ["-config.file=/etc/tempo/config.yml"]
+    volumes:
+      - ./observability/tempo/tempo.yml:/etc/tempo/config.yml:ro
+      - tempo_data:/tmp/tempo
+    ports:
+      - "3200:3200"
+
+  loki:
+    image: grafana/loki:3.2.1
+    container_name: loki
+    command: ["-config.file=/etc/loki/config.yml"]
+    volumes:
+      - ./observability/loki/loki.yml:/etc/loki/config.yml:ro
+      - loki_data:/loki
+    ports:
+      - "3100:3100"
+
+  promtail:
+    image: grafana/promtail:3.2.1
+    container_name: promtail
+    command: ["-config.file=/etc/promtail/config.yml"]
+    volumes:
+      - ./observability/promtail/promtail.yml:/etc/promtail/config.yml:ro
+      - store_logs:/var/log/store:ro
+      - inventory_logs:/var/log/inventory:ro
+    depends_on:
+      - loki
+
+  grafana:
+    image: grafana/grafana:11.2.2
+    container_name: grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+      - loki
+      - tempo
+
+  traffic-generator:
+    image: curlimages/curl:8.11.1
+    container_name: traffic-generator
+    entrypoint: ["/bin/sh", "/scripts/generate-load.sh"]
+    volumes:
+      - ./scripts:/scripts:ro
+    depends_on:
+      - store-api
+
+volumes:
+  grafana_data:
+  loki_data:
+  prometheus_data:
+  store_logs:
+  inventory_logs:
+  tempo_data:
