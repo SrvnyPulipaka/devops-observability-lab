@@ -1,5 +1,14 @@
 # End-to-End Observability Lab
 
+This repo now includes an SRE layer on top of the original observability lab:
+
+- alert rules
+- an SLO dashboard
+- incident runbooks
+- Kubernetes deployment manifests
+- CI smoke checks
+- simple chaos exercises
+
 This project is a local DevOps learning lab for understanding the three core observability signals:
 
 - Logs: structured event records that tell you what happened.
@@ -247,4 +256,85 @@ If traces appear but logs do not:
 4. Trigger an inventory failure and compare how the three signals differ.
 5. Trigger a payment failure and compare that failure mode with the inventory failure.
 
-After that, you can extend the lab by adding alerts, dashboards, Kubernetes manifests, or CI/CD checks.
+## SRE Mode
+
+This project can now be used like a small SRE training environment.
+
+### Alert Rules
+
+Prometheus alert rules live in:
+
+- `observability/prometheus/alerts.yml`
+
+They currently model:
+
+- high checkout error rate
+- high inventory latency
+- fast SLO burn for checkout availability
+
+### SLO Dashboard
+
+Grafana provisions an `SRE Overview` dashboard automatically.
+
+It includes:
+
+- checkout availability
+- checkout p95 latency
+- throughput
+- error breakdown by outcome
+- recent checkout logs
+
+### Runbooks
+
+Incident runbooks live in:
+
+- `docs/runbooks/store-api-high-error-rate.md`
+- `docs/runbooks/inventory-api-high-latency.md`
+
+SLO definitions live in:
+
+- `docs/slo.md`
+
+### Chaos Exercises
+
+Simulate an outage:
+
+```bash
+make chaos-inventory-outage
+```
+
+Recover:
+
+```bash
+make chaos-stop
+```
+
+What to look for:
+
+- `StoreApiHighErrorRate` should become relevant
+- Loki should show `inventory service failed`
+- Tempo traces should show failing dependency spans
+- the SRE dashboard should show availability drop
+
+### CI Checks
+
+GitHub Actions smoke checks live in:
+
+- `.github/workflows/ci.yml`
+
+They verify:
+
+- Python sources compile
+- Docker Compose config is valid
+- alert rules and runbooks are present
+
+### Kubernetes Path
+
+Minimal Kubernetes manifests live in:
+
+- `k8s/namespace.yaml`
+- `k8s/store-api.yaml`
+- `k8s/inventory-api.yaml`
+- `k8s/otel-collector.yaml`
+
+They are intentionally focused on the application and tracing path so you can learn the deployment model without needing a full platform stack on day one.

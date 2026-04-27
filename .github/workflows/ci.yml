@@ -1,0 +1,32 @@
+name: ci
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify Python sources compile
+        run: python3 -m compileall services
+
+      - name: Validate Docker Compose
+        run: docker compose config >/tmp/compose.out
+
+      - name: Confirm alert rules exist
+        run: test -f observability/prometheus/alerts.yml
+
+      - name: Confirm runbooks exist
+        run: |
+          test -f docs/runbooks/store-api-high-error-rate.md
+          test -f docs/runbooks/inventory-api-high-latency.md

@@ -1,0 +1,56 @@
+groups:
+  - name: sre-lab-alerts
+    rules:
+      - alert: StoreApiHighErrorRate
+        expr: |
+          (
+            sum(rate(store_checkout_total{status=~"inventory_error|payment_declined"}[5m]))
+            /
+            clamp_min(sum(rate(store_checkout_total[5m])), 0.001)
+          ) > 0.20
+        for: 2m
+        labels:
+          severity: page
+          team: sre
+          service: store-api
+        annotations:
+          summary: Store API error rate is above 20%
+          description: Check traces in Tempo and logs in Loki for store-api and inventory-api.
+          runbook: docs/runbooks/store-api-high-error-rate.md
+
+      - alert: InventoryApiHighLatencyP95
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum(rate(inventory_lookup_duration_seconds_bucket[5m])) by (le)
+          ) > 0.25
+        for: 5m
+        labels:
+          severity: warning
+          team: sre
+          service: inventory-api
+        annotations:
+          summary: Inventory API p95 latency is above 250ms
+          description: Slow inventory responses will usually show up as slower checkouts and longer traces.
+          runbook: docs/runbooks/inventory-api-high-latency.md
+
+      - alert: StoreApiSLOBurnRateFast
+        expr: |
+          (
+            1 -
+            (
+              sum(rate(store_checkout_total{status="success"}[5m]))
+              /
+              clamp_min(sum(rate(store_checkout_total[5m])), 0.001)
+            )
+          ) > (1 - 0.95) * 6
+        for: 5m
+        labels:
+          severity: page
+          team: sre
+          service: store-api
+          slo: checkout-availability
+        annotations:
+          summary: Store API availability error budget is burning too quickly
+          description: The checkout availability SLO is being consumed faster than the allowed budget.
+          runbook: docs/runbooks/store-api-high-error-rate.md

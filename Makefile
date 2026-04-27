@@ -12,3 +12,12 @@ traffic:
 
 stop-traffic:
 	docker compose stop traffic-generator
+
+chaos-inventory-outage:
+	sh ./scripts/chaos-inventory-outage.sh
+
+chaos-stop:
+	sh ./scripts/chaos-recover.sh
+
+smoke:
+	sh ./scripts/smoke-test.sh
